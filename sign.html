@@ -17,8 +17,7 @@
 :root{color-scheme:dark;--bg:#0b1433;--bar:#121d45;--line:#2a3870;--ink:#eef1ff;--mute:#a9b3dd;--acc:#e8452c;--paper:#fff;--dk:#1a1f2e}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text","PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text","PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
 header{position:sticky;top:0;z-index:5;background:var(--bar);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 h1{font:800 26px/1.05 "Red Hat Display","PingFang TC","Noto Sans TC",sans-serif;margin:0 12px 0 0}
 .tools{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
@@ -35,6 +34,12 @@ main{padding:16px 16px 120px;display:flex;flex-direction:column;align-items:cent
 .pno{position:absolute;right:8px;bottom:-24px;font-size:13px;color:var(--mute)}
 .item{position:absolute;touch-action:none;cursor:grab}
 .item img{display:block;width:100%;height:auto;pointer-events:none}
+.item.drag{z-index:4;cursor:grabbing;opacity:.85}
+.page.drop{outline:3px solid #4fc1c6;outline-offset:2px}
+#mark{position:absolute;width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:50%;border:3px solid var(--acc);background:#e8452c22;pointer-events:none}
+#mark::after{content:"放這裡";position:absolute;top:36px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:14px;font-weight:600;color:#fff;background:var(--acc);border-radius:8px;padding:2px 8px}
+.dest{font-size:15px;font-weight:400;color:#3d4463}
+#selbar label{display:inline-flex;align-items:center;gap:6px;font-size:15px}
 .item.sel{outline:2px dashed #4f7cff;outline-offset:3px}
 .item .rs{display:none;position:absolute;bottom:-20px;right:-20px;width:32px;height:32px;border-radius:50%;border:2px solid #fff;background:#4f7cff;cursor:nwse-resize}
 .item .rs::after{content:"";position:absolute;inset:-8px}
@@ -77,7 +82,7 @@ dialog input[type=text],dialog input[type=date],dialog textarea{font-family:inhe
 </style>
 </head>
 <body>
-<header>
+<header id="bar">
   <h1>平板手簽</h1>
   <div class="tools">
     <label class="btn" for="file">開啟文件</label>
@@ -89,20 +94,21 @@ dialog input[type=text],dialog input[type=date],dialog textarea{font-family:inhe
     <button id="bSave">下載 PDF</button>
   </div>
 </header>
-<p class="hint">按 <b>簽名</b> 手寫、按 <b>打字</b> 或 <b>日期</b> 加文字，放上去後拖到要的位置，拉藍點調整大小。點一下已放好的東西可以 <b>編輯、複製、每頁都放</b> 或刪除，點兩下直接編輯。下面是一張範例文件，按 <b>開啟文件</b> 換成你的 PDF 或照片。檔案只在這台裝置上處理，不會上傳。</p>
+<p class="hint">先<b>點一下文件上要簽的地方</b>（哪一頁都可以），再按 <b>簽名</b>、<b>打字</b>、<b>日期</b>或<b>印章</b>，就會放在那裡。放好後可以拖到別的位置或別頁，拉藍點調整大小。點一下已放好的東西可以 <b>編輯、複製、每頁都放</b> 或刪除，點兩下直接編輯。下面是一張範例文件，按 <b>開啟文件</b> 換成你的 PDF 或照片。檔案只在這台裝置上處理，不會上傳。</p>
 <main id="doc"></main>
 
 <div id="selbar" hidden>
   <button id="eEdit">編輯</button>
   <button id="eDup">複製</button>
   <button id="eAll">每頁都放</button>
+  <label id="ePageBox">移到 <select id="ePage"></select></label>
   <button id="eDel">刪除</button>
 </div>
 
 <dialog id="dSign">
   <div class="sheet">
     <div class="row">
-      <h2>在框內簽名</h2><span class="sp"></span>
+      <h2>在框內簽名</h2><span class="dest"></span><span class="sp"></span>
       <button data-c="#111111" aria-pressed="true"><span class="dot" style="background:#111"></span>黑</button>
       <button data-c="#1d3aa6" aria-pressed="false"><span class="dot" style="background:#1d3aa6"></span>藍</button>
       <button data-w="2" aria-pressed="false">細</button>
@@ -122,7 +128,7 @@ dialog input[type=text],dialog input[type=date],dialog textarea{font-family:inhe
 
 <dialog id="dText">
   <div class="sheet">
-    <h2 id="tTitle">打字</h2>
+    <div class="row"><h2 id="tTitle">打字</h2><span class="dest"></span></div>
     <div class="row" id="tDateBox">
       <label class="lbl">日期 <input type="date" id="tDate"></label>
       <button id="tToday">今天</button>
@@ -161,7 +167,7 @@ dialog input[type=text],dialog input[type=date],dialog textarea{font-family:inhe
 
 <dialog id="dSeal">
   <div class="sheet">
-    <h2>刻一個印章</h2>
+    <div class="row"><h2>刻一個印章</h2><span class="dest"></span></div>
     <div class="row">
       <canvas id="sealPrev" width="320" height="320"></canvas>
       <div style="display:flex;flex-direction:column;gap:10px">
@@ -212,7 +218,7 @@ function addPage(w, h, bg) {
   doc.appendChild(el);
   pages.push({w, h, el, bg});
 }
-function clearDoc() { doc.innerHTML = ''; pages = []; items = []; select(null); }
+function clearDoc() { setMark(null); doc.innerHTML = ''; pages = []; items = []; select(null); }
 
 function wrap(ctx, text, maxW) {
   const out = []; let line = '';
@@ -280,6 +286,30 @@ function visiblePage() {
   pages.forEach((p, i) => { const r = p.el.getBoundingClientRect(); const a = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0); if (a > bestA) { bestA = a; best = i; } });
   return best;
 }
+let mark = null, dest = null;   // mark：使用者點的位置；dest：按下工具列當時決定的位置
+function setMark(m) {
+  $('mark')?.remove(); mark = m; if (!m) return;
+  const d = document.createElement('div'); d.id = 'mark'; d.style.left = m.u * 100 + '%'; d.style.top = m.v * 100 + '%';
+  pages[m.page].el.appendChild(d);
+}
+function pickDest() {
+  dest = null;
+  if (mark) {                   // 點過的位置還在畫面上才算數，捲走了就用目前看到的那頁
+    const r = $('mark').getBoundingClientRect();
+    if (r.bottom > $('bar').offsetHeight && r.top < innerHeight) dest = mark; else setMark(null);
+  }
+  if (!dest) {
+    const page = visiblePage(), r = pages[page].el.getBoundingClientRect();
+    const n = items.filter(i => i.page === page).length % 6;     // 連續放的東西往下錯開
+    dest = {page, u: 0.5, v: ((Math.min(r.bottom, innerHeight) + Math.max(r.top, 0)) / 2 - r.top) / r.height + (n - 2) * 0.05};
+  }
+  document.querySelectorAll('.dest').forEach(d => d.textContent = pages.length > 1 ? '會放在第 ' + (dest.page + 1) + ' 頁' : '');
+}
+// 換頁時看起來的大小不變；兩頁寬度不同就要換算字級
+function setPage(it, p) {
+  if (isText(it)) it.props.size = Math.round(it.props.size * pages[p].w / pages[it.page].w * 2) / 2;
+  it.page = p; pages[p].el.appendChild(it.el);
+}
 const fh = it => it.w * it.ar * pages[it.page].w / pages[it.page].h;
 const isText = it => it.kind === 'text' || it.kind === 'date';
 function place(it) {
@@ -290,7 +320,8 @@ function place(it) {
 function select(it) {
   sel?.el.classList.remove('sel'); sel = it; it?.el.classList.add('sel');
   $('selbar').hidden = !it;
-  if (it) { $('eEdit').hidden = it.kind === 'sign'; $('eAll').hidden = pages.length < 2; }
+  if (it) { $('eEdit').hidden = it.kind === 'sign'; $('eAll').hidden = $('ePageBox').hidden = pages.length < 2;
+    $('ePage').replaceChildren(...pages.map((_, i) => new Option('第 ' + (i + 1) + ' 頁', i, false, i === it.page))); }
 }
 function setImage(it, c) {
   it.src = typeof c === 'string' ? c : c.toDataURL('image/png');
@@ -299,21 +330,17 @@ function setImage(it, c) {
   it.el.querySelector('img').src = it.src;
   place(it);
 }
-// spec: {kind, props, src, ar, w}；pos 不給就放在目前看到的那頁中間
+// spec: {kind, props, src, ar, w}；pos 不給就放在 dest（中心對準）
 function addItem(spec, pageIdx, pos) {
-  const p = pageIdx ?? visiblePage(), pg = pages[p];
+  if (!pos && !dest) pickDest();
+  const p = pos ? pageIdx : dest.page, pg = pages[p];
   const it = {kind: spec.kind, props: structuredClone(spec.props || {}), src: spec.src, ar: spec.ar, w: spec.w, baseW: spec.baseW ?? spec.w, page: p, x: 0, y: 0};
   const el = document.createElement('div'); el.className = 'item';
   const img = new Image(); img.src = it.src; img.alt = '';
   const rs = document.createElement('span'); rs.className = 'rs'; rs.setAttribute('aria-label', '調整大小');
   el.append(img, rs); pg.el.appendChild(el); it.el = el;
   if (pos) { it.x = pos.x; it.y = pos.y; }
-  else {
-    const r = pg.el.getBoundingClientRect();
-    const mid = (Math.min(r.bottom, innerHeight) + Math.max(r.top, 0)) / 2 - r.top;
-    const n = items.filter(i => i.page === p).length % 6;     // 連續放的東西往下錯開
-    it.x = (1 - it.w) / 2; it.y = mid / r.height - fh(it) / 2 + (n - 2) * 0.05;
-  }
+  else { it.x = dest.u - it.w / 2; it.y = dest.v - fh(it) / 2; dest = null; setMark(null); }
   items.push(it); place(it); select(it);
   return it;
 }
@@ -324,25 +351,71 @@ doc.addEventListener('pointerdown', e => {
   const it = el && items.find(i => i.el === el);
   if (!it) { select(null); return; }
   select(it); e.preventDefault();
-  const resize = e.target.classList.contains('rs');
-  const r = pages[it.page].el.getBoundingClientRect();
-  const s = {x: e.clientX, y: e.clientY, l: it.x, t: it.y, w: it.w};
+  const resize = e.target.classList.contains('rs'), home = pages[it.page].el;
+  const r0 = home.getBoundingClientRect(), w0 = it.w;
+  const s = {x: e.clientX, y: e.clientY}, gx = s.x - r0.left - it.x * r0.width, gy = s.y - r0.top - it.y * r0.height;
+  let px = s.x, py = s.y, moved = false, raf = 0, target = it.page;
   el.setPointerCapture(e.pointerId);
-  const mv = ev => {
-    const dx = (ev.clientX - s.x) / r.width, dy = (ev.clientY - s.y) / r.height;
-    if (resize) it.w = Math.min(Math.max(s.w + dx, 0.03), 1); else { it.x = s.l + dx; it.y = s.t + dy; }
-    place(it);
+  const follow = () => {        // 拖的時候元素仍留在原頁（可超出頁面），放開才真的換頁
+    const r = home.getBoundingClientRect();
+    if (resize) { it.w = Math.min(Math.max(w0 + (px - s.x) / r.width, 0.03), 1); place(it); return; }
+    it.x = Math.min(Math.max((px - gx - r.left) / r.width, 0), Math.max(0, 1 - it.w));
+    it.y = (py - gy - r.top) / r.height;
+    el.style.left = it.x * 100 + '%'; el.style.top = it.y * 100 + '%';
+    const mid = el.getBoundingClientRect(), cy = (mid.top + mid.bottom) / 2;
+    let best = Infinity;
+    pages.forEach((p, i) => { const q = p.el.getBoundingClientRect(), d = Math.max(q.top - cy, cy - q.bottom, 0); if (d < best) { best = d; target = i; } });
+    pages.forEach((p, i) => p.el.classList.toggle('drop', i === target && target !== it.page));
   };
-  const up = () => {
+  const tick = () => {
+    const top = $('bar').offsetHeight + 60, bot = innerHeight - 90;
+    const v = py < top ? py - top : py > bot ? py - bot : 0;
+    if (v) { scrollBy(0, Math.max(-22, Math.min(22, v / 3))); follow(); }
+    raf = requestAnimationFrame(tick);
+  };
+  const mv = ev => {
+    if (ev.pointerId !== e.pointerId) return;
+    px = ev.clientX; py = ev.clientY;
+    if (!moved) { if (Math.hypot(px - s.x, py - s.y) < 4) return; moved = true; if (!resize) { el.classList.add('drag'); $('selbar').hidden = true; raf = requestAnimationFrame(tick); } }
+    follow();
+  };
+  const up = ev => {
+    if (ev.pointerId !== e.pointerId) return;
+    cancelAnimationFrame(raf);
     el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
-    if (resize && isText(it)) { it.props.size = Math.round(it.props.size * it.w / it.baseW * 2) / 2; it.baseW = it.w; }   // 拉大小＝改字級
+    if (moved) dragEnd = performance.now();
+    if (resize) { if (isText(it)) { it.props.size = Math.round(it.props.size * it.w / it.baseW * 2) / 2; it.baseW = it.w; } return; }   // 拉大小＝改字級
+    if (moved) {
+      const a = el.getBoundingClientRect(); el.classList.remove('drag');
+      pages.forEach(p => p.el.classList.remove('drop'));
+      if (target !== it.page) {
+        const q = pages[target].el.getBoundingClientRect();
+        setPage(it, target); it.y = (a.top - q.top) / q.height;
+      }
+      place(it); select(it);
+    }
   };
   el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+});
+let dragEnd = -1e9;
+doc.addEventListener('click', e => {          // 點文件空白處：指定下一個東西要放哪裡
+  if (e.target.closest('.item') || performance.now() - dragEnd < 300) return;
+  const i = pages.findIndex(p => p.el === e.target.closest('.page')); if (i < 0) return;
+  const r = pages[i].el.getBoundingClientRect();
+  setMark({page: i, u: (e.clientX - r.left) / r.width, v: (e.clientY - r.top) / r.height});
 });
 doc.addEventListener('dblclick', e => { const el = e.target.closest('.item'), it = el && items.find(i => i.el === el); if (it) editItem(it); });
 addEventListener('keydown', e => { if (sel && (e.key === 'Delete' || e.key === 'Backspace') && !e.target.closest('input,textarea,select,dialog')) removeItem(sel); });
 
-const clone = (it, page, pos) => addItem({kind: it.kind, props: it.props, src: it.src, ar: it.ar, w: it.w, baseW: it.baseW}, page, pos);
+function clone(it, page, pos) {
+  const c = addItem({kind: it.kind, props: it.props, src: it.src, ar: it.ar, w: it.w, baseW: it.baseW}, it.page, pos);
+  if (page !== it.page) { setPage(c, page); place(c); }
+}
+$('ePage').onchange = e => {
+  if (!sel) return; const it = sel;
+  setPage(it, +e.target.value); place(it); select(it);
+  it.el.scrollIntoView({block: 'center'});
+};
 $('eDel').onclick = () => sel && removeItem(sel);
 $('eDup').onclick = () => { if (sel) { const it = sel; clone(it, it.page, {x: it.x + 0.03, y: it.y + 0.03}); } };
 $('eAll').onclick = () => {
@@ -434,7 +507,7 @@ $('dSign').addEventListener('click', e => {
   if (b.dataset.c) { color = b.dataset.c; pressGroup(b, 'data-c'); }
   if (b.dataset.w) { base = +b.dataset.w; pressGroup(b, 'data-w'); }
 });
-$('bSign').onclick = () => { strokes = []; cur = null; renderSaved(); $('dSign').showModal(); requestAnimationFrame(sizePad); };
+$('bSign').onclick = () => { pickDest(); strokes = []; cur = null; renderSaved(); $('dSign').showModal(); requestAnimationFrame(sizePad); };
 $('pUndo').onclick = () => { strokes.pop(); redraw(); };
 $('pClear').onclick = () => { strokes = []; redraw(); };
 $('pCancel').onclick = () => $('dSign').close();
@@ -480,6 +553,7 @@ function openText(kind, item) {
   const last = pref('text') || {};
   const props = item ? structuredClone(item.props) : {size: last.size || 14, color: last.color || '#111111', font: last.font || 'sans', bold: false,
     ...(kind === 'date' ? {date: todayIso(), fmt: last.fmt || 'cn'} : {text: ''})};
+  if (item) document.querySelectorAll('.dest').forEach(d => d.textContent = ''); else pickDest();
   tState = {kind, props, item};
   $('tTitle').textContent = (item ? '編輯' : '加入') + (kind === 'date' ? '日期' : '文字');
   $('tOk').textContent = item ? '更新' : '放上去';
@@ -515,7 +589,7 @@ $('tOk').onclick = async () => {
   const c = await renderText(props);
   $('dText').close();
   if (item) { item.props = props; setImage(item, c); select(item); }
-  else { const it = addItem({kind, props, src: c.toDataURL('image/png'), ar: c.height / c.width, w: 0.1}); setImage(it, c); }
+  else addItem({kind, props, src: c.toDataURL('image/png'), ar: c.height / c.width, w: c.width / K / pages[dest.page].w});
 };
 
 /* ---------- 印章 ---------- */
@@ -555,6 +629,7 @@ async function sealPreview() {
 }
 function openSeal(item) {
   sealItem = item || null;
+  if (item) document.querySelectorAll('.dest').forEach(d => d.textContent = ''); else pickDest();
   if (item) { $('sealText').value = item.props.text; shape = item.props.shape; }
   document.querySelectorAll('[data-shape]').forEach(b => b.setAttribute('aria-pressed', b.dataset.shape === shape));
   $('sOk').textContent = item ? '更新' : '蓋上';
