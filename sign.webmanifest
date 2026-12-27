@@ -1,0 +1,16 @@
+{
+  "name": "平板手簽",
+  "short_name": "手簽",
+  "description": "在平板上手寫簽名、打字、加日期與蓋章，再下載簽好的 PDF。",
+  "lang": "zh-Hant",
+  "start_url": "sign.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b1433",
+  "theme_color": "#121d45",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
