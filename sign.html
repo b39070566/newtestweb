@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>平板手簽</title>
 <meta name="claude:search" content="在平板或手機上用觸控筆或手指手寫簽名，並把簽名、打字文字、可改格式的日期（西元或民國）、勾選符號和紅色印章拖放到 PDF 或圖片文件上，放好後還能再編輯、複製或每頁都放，最後下載簽好的 PDF。深藍色工作區中間是白色文件頁。類似電子簽名、填表、線上蓋章工具。">
+<link rel="manifest" href="sign.webmanifest">
+<meta name="theme-color" content="#121d45">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="平板手簽">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@800&family=Red+Hat+Text:wght@400;600&family=Noto+Sans+TC:wght@400;700&family=Noto+Serif+TC:wght@400;700;900&display=swap">
 <style>
@@ -628,6 +634,15 @@ const start = d => {
   select(null);
 };
 hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
+
+/* ---------- 離線使用：在自己的 https 網址（或 localhost）才註冊 Service Worker ---------- */
+if ('serviceWorker' in navigator && !window.claude && /^https?:$/.test(location.protocol)) {
+  const first = !navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    const w = reg.installing; if (!w || !first) return;
+    w.addEventListener('statechange', () => { if (w.state === 'activated') toast('已可離線使用，也可以加到主畫面'); });
+  }).catch(e => console.warn('Service Worker 註冊失敗', e));
+}
 }
 </script>
 </body>
